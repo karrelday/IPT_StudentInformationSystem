@@ -1,0 +1,26 @@
+[
+  {
+    "id": 39937220,
+    "firstName": "Karrel",
+    "lastName": "Dayag",
+    "course": "BS Information Technology",
+    "yearLevel": 4,
+    "photoUrl": "/uploads/1775990984817-image_2026-04-12_184942534.png"
+  },
+  {
+    "id": 39934221,
+    "firstName": "Oopy",
+    "lastName": "Goopy",
+    "course": "BS Architecture",
+    "yearLevel": 4,
+    "photoUrl": "/uploads/1776070178489-image_2026-04-13_164934345.png"
+  },
+  {
+    "id": 39948158,
+    "firstName": "Janmaykel",
+    "lastName": "Balotiks",
+    "course": "BS Civil Engineering",
+    "yearLevel": 1,
+    "photoUrl": "/uploads/1776073908860-image_2026-04-13_175108787.png"
+  }
+]
