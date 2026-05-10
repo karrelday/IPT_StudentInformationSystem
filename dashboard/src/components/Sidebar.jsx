@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import SchoolRoundedIcon from '@mui/icons-material/SchoolRounded';
+import PersonIcon from '@mui/icons-material/Person';
 import "./Sidebar.css";
 
 function Sidebar() {
@@ -16,6 +17,10 @@ function Sidebar() {
         <NavLink to="/student" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
           <SchoolRoundedIcon className="sidebar-icon" />
           Students
+        </NavLink>
+        <NavLink to="/users" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+          <PersonIcon className="sidebar-icon" />
+          Users
         </NavLink>
       </nav>
     </div>

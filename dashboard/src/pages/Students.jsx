@@ -9,6 +9,7 @@ import axios from 'axios';
 const initialStudentState = {
   id: "",
   firstName: "",
+  middleName: "",
   lastName: "",
   course: "",
   yearLevel: "",
@@ -51,6 +52,11 @@ function Students() {
       return false;
     }
 
+    if (student.middleName && !/^[A-Za-z\s'-]+$/.test(student.middleName)) {
+      setError('Middle name cannot contain numbers or special characters');
+      return false;
+    }
+
     if (!/^[A-Za-z\s'-]+$/.test(student.lastName)) {
       setError('Last name cannot contain numbers or special characters');
       return false;
@@ -74,6 +80,11 @@ function Students() {
       yearLevel: Number(studentData.yearLevel),
     };
 
+    // Include middleName if it exists and is not empty
+    if (studentData.middleName && studentData.middleName.trim()) {
+      normalized.middleName = studentData.middleName.trim();
+    }
+
     if (studentData.photoUrl) {
       normalized.photoUrl = studentData.photoUrl;
     }
@@ -96,7 +107,7 @@ function Students() {
   //API to fetch all students from students.json
   const fetchStudents = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/students`);
+      const response = await axios.get(`${API_BASE_URL}/students-db`);
       setStudents(response.data);
       setError(null);
     } catch (err) {
@@ -110,7 +121,7 @@ function Students() {
   const handleStudent = (e) => {
     const { name, value } = e.target;
 
-    if (name === 'firstName' || name === 'lastName') {
+    if (name === 'firstName' || name === 'lastName' || name === 'middleName') {
       setStudent({
         ...student,
         [name]: sanitizeName(value),
@@ -174,6 +185,9 @@ function Students() {
       const formData = new FormData();
       formData.append('id', payload.id);
       formData.append('firstName', payload.firstName);
+      if (payload.middleName) {
+        formData.append('middleName', payload.middleName);
+      }
       formData.append('lastName', payload.lastName);
       formData.append('course', payload.course);
       formData.append('yearLevel', payload.yearLevel);
@@ -181,7 +195,7 @@ function Students() {
         formData.append('photo', photoFile);
       }
 
-      const response = await axios.post(`${API_BASE_URL}/add-student`, formData, {
+      const response = await axios.post(`${API_BASE_URL}/add-student-db`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -232,6 +246,9 @@ function Students() {
       const formData = new FormData();
       formData.append('id', payload.id);
       formData.append('firstName', payload.firstName);
+      if (payload.middleName) {
+        formData.append('middleName', payload.middleName);
+      }
       formData.append('lastName', payload.lastName);
       formData.append('course', payload.course);
       formData.append('yearLevel', payload.yearLevel);
@@ -239,7 +256,7 @@ function Students() {
         formData.append('photo', photoFile);
       }
 
-      await axios.put(`${API_BASE_URL}/edit-user/${editIndex}`, formData, {
+      await axios.put(`${API_BASE_URL}/edit-student-db/${editIndex}`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -268,7 +285,7 @@ function Students() {
     setError(null);
 
     try {
-      await axios.delete(`${API_BASE_URL}/delete-user/${index}`);
+      await axios.delete(`${API_BASE_URL}/delete-student-db/${index}`);
       fetchStudents();
     } catch (err) {
       console.error('Delete student error:', err.message);
@@ -308,6 +325,16 @@ function Students() {
               fullWidth
               name='firstName' 
               value={student.firstName}
+              onChange={handleStudent}
+            />
+            <TextField 
+              id="middle-name" 
+              label="Middle Name (Optional)" 
+              type="text" 
+              variant="outlined" 
+              fullWidth
+              name='middleName' 
+              value={student.middleName}
               onChange={handleStudent}
             />
             <TextField 
@@ -446,6 +473,7 @@ function Students() {
                         <TableCell><b>ID</b></TableCell>
                     <TableCell><b>Photo</b></TableCell>
                     <TableCell><b>First Name</b></TableCell>
+                    <TableCell><b>Middle Name</b></TableCell>
                     <TableCell><b>Last Name</b></TableCell>
                     <TableCell><b>Course</b></TableCell>
                     <TableCell><b>Year Level</b></TableCell>
@@ -468,6 +496,7 @@ function Students() {
                         )}
                       </TableCell>
                       <TableCell>{s.firstName}</TableCell>
+                      <TableCell>{s.middleName || '-'}</TableCell>
                       <TableCell>{s.lastName}</TableCell>
                       <TableCell>{s.course}</TableCell>
                       <TableCell>{s.yearLevel}</TableCell>

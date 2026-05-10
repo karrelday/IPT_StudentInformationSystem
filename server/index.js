@@ -6,6 +6,12 @@ const path = require("path");
 const multer = require('multer');
 const mongoose = require('mongoose');
 const User = require('./model/user.model');
+const Student = require('./model/student.model');
+
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir);
+}
 
 app.use(cors());
 app.use(express.json());
@@ -26,12 +32,6 @@ db.once('open', () => {
   console.log('Database connection is open and ready.');
 });
 
-// Ensure uploads directory exists
-const uploadDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
-}
-
 // Multer storage configuration
 const storage = multer.diskStorage({
   destination: uploadDir,
@@ -49,12 +49,19 @@ const upload = multer({
   },
 });
 
+//server is running
+app.listen(port, () => {
+  console.log(`Server is running on ${port}`);
+});
+
 // Basic route
 app.get('/', (req, res) => {
   res.send('Hello World!');
 });
 
-//PRACTICE ADDING USERS
+//USER APIs
+
+//API to add a user to data.json
 app.post("/add-user", (req, res) => {
     const newUser = req.body;
 
@@ -76,7 +83,7 @@ app.post("/add-user", (req, res) => {
     });
 });
 
-//PRACTICE FETCHING USERS
+//API to fetch all users from data.json
 app.get("/users", (req, res) => {
     fs.readFile("data.json", "utf8", (err, data) => {
         if (err){
@@ -87,9 +94,123 @@ app.get("/users", (req, res) => {
     });
 });
 
-//API to add a student to students.json
-app.post("/add-student", upload.single('photo'), (req, res) => {
-    const { id, firstName, lastName, course, yearLevel } = req.body;
+//API to edit a user in data.json
+app.put("/edit-user-json/:index", (req, res) => {
+  const index = req.params.index;
+  const { username, email, password } = req.body;
+  const updatedUser = { username, email, password };
+
+  fs.readFile("data.json", "utf8", (err, data) => {
+    if (err) {
+      return res.status(500).send("Error reading file");
+    }
+
+    const users = JSON.parse(data);
+
+    if (users[index] === undefined) {
+      return res.status(404).send("User not found");
+    }
+
+    users[index] = updatedUser;
+
+    fs.writeFile("data.json", JSON.stringify(users, null, 2), (err) => {
+      if (err) {
+        return res.status(500).send("Error writing file");
+      }
+
+      res.send("User updated successfully!");
+    });
+  });
+});
+
+// API to delete a user in data.json
+app.delete("/delete-user-json/:index", (req, res) => {
+  const index = req.params.index;
+
+  fs.readFile("data.json", "utf8", (err, data) => {
+    if (err) {
+      return res.status(500).send("Error reading file");
+    }
+
+    const users = JSON.parse(data);
+
+    if (users[index] === undefined) {
+      return res.status(404).send("User not found");
+    }
+
+    users.splice(index, 1); // remove user from array
+
+    fs.writeFile("data.json", JSON.stringify(users, null, 2), (err) => {
+      if (err) {
+        return res.status(500).send("Error writing file");
+      }
+
+      res.send("User deleted successfully!");
+    });
+  });
+});
+
+//Api to add a user to MongoDB
+app.post("/add-user-db", async (req, res) => {
+  try{
+    const { username, email, password } = req.body;
+    const user = new User({username, email, password});
+    await user.save();
+    res.status(201).send("User added to MongoDB succesfully")
+  }catch (error){
+    console.error(error);
+    res.status(500).send("Error adding users to MongoDB");
+  }
+});
+
+//Api to fetch all users from MongoDB
+app.get("/users-db", async (req, res) => {
+  try{
+    const users = await User.find();
+    res.json(users);
+  }catch (error){
+    console.error(error)
+    res.status(500).send("Error fectching users from MongoDB");
+  }
+});
+
+//API to edit a user in MongoDB
+app.put("/edit-user-db/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { username, email, password } = req.body;
+    const updatedUser = await User.findByIdAndUpdate(id, { username, email, password }, { new: true });
+    if (!updatedUser) {
+      return res.status(404).send("User not found");
+    }
+    res.send("User updated successfully!");
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Error updating user in MongoDB");
+  }
+});
+
+//API to delete a user from MongoDB
+app.delete("/delete-user-db/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const deletedUser = await User.findByIdAndDelete(id);
+    if (!deletedUser) {
+      return res.status(404).send("User not found");
+    }
+    res.send("User deleted successfully!");
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Error deleting user from MongoDB");
+  }
+});
+
+//STUDENT APIs
+
+//API to add a student to MongoDB
+app.post("/add-student-db", upload.single('photo'), (req, res) => {
+  try {
+    const { id, firstName, middleName, lastName, course, yearLevel } = req.body;
     const newStudent = {
       id: Number(id),
       firstName,
@@ -97,6 +218,123 @@ app.post("/add-student", upload.single('photo'), (req, res) => {
       course,
       yearLevel: Number(yearLevel),
     };
+
+    // Only add middleName if it's provided
+    if (middleName && middleName.trim()) {
+      newStudent.middleName = middleName.trim();
+    }
+
+    if (req.file) {
+      newStudent.photoUrl = `/uploads/${req.file.filename}`;
+    }
+
+    const student = new Student(newStudent);
+    student.save().then(savedStudent => {
+      res.json({ message: "Student Added Successfully", student: savedStudent });
+    }).catch(err => {
+      console.error(err);
+      res.status(500).send("Error adding student to MongoDB");
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Error processing student data");
+  }
+});
+
+//API to fetch all students from MongoDB
+app.get("/students-db", (req, res) => {
+  Student.find().then(students => {
+    res.json(students);
+  }).catch(err => {
+    console.error(err);
+    res.status(500).send("Error fetching students from MongoDB");
+  });
+});
+
+//API to edit a student in MongoDB
+app.put("/edit-student-db/:id", upload.single('photo'), (req, res) => {
+  try {
+    const { id } = req.params;
+    const { firstName, middleName, lastName, course, yearLevel } = req.body;
+    const updateData = {
+      firstName,
+      lastName,
+      course,
+      yearLevel: Number(yearLevel),
+    };
+
+    // Handle middleName - if provided and not empty, include it; if empty string, set to undefined to remove it
+    if (middleName !== undefined) {
+      if (middleName && middleName.trim()) {
+        updateData.middleName = middleName.trim();
+      } else {
+        updateData.middleName = undefined; // This will remove the field
+      }
+    }
+
+    if (req.file) {
+      updateData.photoUrl = `/uploads/${req.file.filename}`;
+    }
+
+    Student.findByIdAndUpdate(id, updateData, { new: true }).then(updatedStudent => {
+      if (!updatedStudent) {
+        return res.status(404).send("Student not found");
+      }
+      res.send("Student updated successfully!");
+    }).catch(err => {
+      console.error(err);
+      res.status(500).send("Error updating student in MongoDB");
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).send("Error processing update data");
+  }
+});
+
+//API to delete a student from MongoDB
+app.delete("/delete-student-db/:id", (req, res) => {
+  const { id } = req.params;
+
+  Student.findByIdAndDelete(id).then(deletedStudent => {
+    if (!deletedStudent) {
+      return res.status(404).send("Student not found");
+    }
+
+    // Delete the photo file if it exists
+    if (deletedStudent.photoUrl) {
+      const filename = deletedStudent.photoUrl.split('/').pop();
+      const filepath = path.join(uploadDir, filename);
+
+      fs.unlink(filepath, (unlinkErr) => {
+        if (unlinkErr && unlinkErr.code !== 'ENOENT') {
+          console.error('Error deleting photo file:', unlinkErr);
+        }
+        // Continue with response even if photo deletion fails
+      });
+    }
+
+    res.send("Student deleted successfully!");
+  }).catch(err => {
+    console.error(err);
+    res.status(500).send("Error deleting student from MongoDB");
+  });
+});
+
+//API to add a student to students.json
+app.post("/add-student", upload.single('photo'), (req, res) => {
+    const { id, firstName, middleName, lastName, course, yearLevel } = req.body;
+    const newStudent = {
+      id: Number(id),
+      firstName,
+      lastName,
+      course,
+      yearLevel: Number(yearLevel),
+    };
+
+    // Only add middleName if it's provided and not empty
+    if (middleName && middleName.trim()) {
+      newStudent.middleName = middleName.trim();
+    }
 
     if (req.file) {
       newStudent.photoUrl = `/uploads/${req.file.filename}`;
@@ -147,10 +385,10 @@ app.get("/students", (req, res) => {
     });
 });
 
-//API to edit a user in students.json
-app.put("/edit-user/:index", upload.single('photo'), (req, res) => {
+//API to edit a student in students.json
+app.put("/edit-student/:index", upload.single('photo'), (req, res) => {
   const index = req.params.index;
-  const { id, firstName, lastName, course, yearLevel } = req.body;
+  const { id, firstName, middleName, lastName, course, yearLevel } = req.body;
   const updatedUser = {
     id: Number(id),
     firstName,
@@ -159,8 +397,17 @@ app.put("/edit-user/:index", upload.single('photo'), (req, res) => {
     yearLevel: Number(yearLevel),
   };
 
+  // Handle middleName
+  if (middleName !== undefined) {
+    if (middleName && middleName.trim()) {
+      updatedUser.middleName = middleName.trim();
+    } else {
+      // If middleName is empty, don't include it (removes the field)
+    }
+  }
+
   if (req.file) {
-    updatedUser.photoUrl = `/uploads/${req.file.filename}`;
+    updatedStudent.photoUrl = `/uploads/${req.file.filename}`;
   }
 
   fs.readFile("students.json", "utf8", (err, data) => {
@@ -168,31 +415,31 @@ app.put("/edit-user/:index", upload.single('photo'), (req, res) => {
       return res.status(500).send("Error reading file");
     }
 
-    const users = JSON.parse(data);
+    const students = JSON.parse(data);
 
-    if (users[index] === undefined) {
-      return res.status(404).send("User not found");
+    if (students[index] === undefined) {
+      return res.status(404).send("Student not found");
     }
 
-    const existingUser = users[index];
-    if (existingUser.photoUrl && !updatedUser.photoUrl) {
-      updatedUser.photoUrl = existingUser.photoUrl;
+    const existingStudent = students[index];
+    if (existingStudent.photoUrl && !updatedStudent.photoUrl) {
+      updatedStudent.photoUrl = existingStudent.photoUrl;
     }
 
-    users[index] = updatedUser;
+    students[index] = updatedStudent;
 
-    fs.writeFile("students.json", JSON.stringify(users, null, 2), (err) => {
+    fs.writeFile("students.json", JSON.stringify(students, null, 2), (err) => {
       if (err) {
         return res.status(500).send("Error writing file");
       }
 
-      res.send("User updated successfully!");
+      res.send("Student updated successfully!");
     });
   });
 });
 
-// API to delete a user in students.json
-app.delete("/delete-user/:index", (req, res) => {
+// API to delete a student in students.json
+app.delete("/delete-student/:index", (req, res) => {
   const index = req.params.index;
 
   fs.readFile("students.json", "utf8", (err, data) => {
@@ -200,69 +447,40 @@ app.delete("/delete-user/:index", (req, res) => {
       return res.status(500).send("Error reading file");
     }
 
-    const users = JSON.parse(data);
+    const students = JSON.parse(data);
 
-    if (users[index] === undefined) {
-      return res.status(404).send("User not found");
+    if (students[index] === undefined) {
+      return res.status(404).send("Student not found");
     }
 
-    const userToDelete = users[index];
+    const studentToDelete = students[index];
 
     // Delete the photo file if it exists
-    if (userToDelete.photoUrl) {
-      const filename = userToDelete.photoUrl.split('/').pop();
+    if (studentToDelete.photoUrl) {
+      const filename = studentToDelete.photoUrl.split('/').pop();
       const filepath = path.join(uploadDir, filename);
       
       fs.unlink(filepath, (unlinkErr) => {
         if (unlinkErr && unlinkErr.code !== 'ENOENT') {
           console.error('Error deleting photo file:', unlinkErr);
         }
-        // Continue with user deletion even if photo deletion fails
-        completeUserDeletion();
+        // Continue with student deletion even if photo deletion fails
+        completeStudentDeletion();
       });
     } else {
-      completeUserDeletion();
+      completeStudentDeletion();
     }
 
-    function completeUserDeletion() {
-      users.splice(index, 1); // remove user from array
+    function completeStudentDeletion() {
+      students.splice(index, 1); // remove student from array
 
-      fs.writeFile("students.json", JSON.stringify(users, null, 2), (err) => {
+      fs.writeFile("students.json", JSON.stringify(students, null, 2), (err) => {
         if (err) {
           return res.status(500).send("Error writing file");
         }
 
-        res.send("User deleted successfully!");
+        res.send("Student deleted successfully!");
       });
     }
   });
-});
-
-//server is running
-app.listen(port, () => {
-  console.log(`Server is running on ${port}`);
-});
-
-//practice add user to MongoDB
-app.post("/add-user-db", asynv, (req, res) => {
-  try{
-    const { name, email, password } = req.body;
-    const user = new User({name, email, password});
-    await user.save();
-    res.status(201).send("User added to MongoDB succesfully")
-  }catch (error){
-    console.error(error);
-    res.status(500).send("Error adding users to MongoDB");
-  }
-});
-
-//practice view users from MongoDB
-app.get("users-db", async (req, res) => {
-  try{
-    const users = await User.find();
-    res.json(users);
-  }catch (error){
-    console.error(error)
-    res.status(500).send("Error fectching users from MongoDB");
-  }
 });
